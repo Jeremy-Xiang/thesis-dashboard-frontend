@@ -20,10 +20,10 @@ import { useState, useMemo, useEffect } from "react";
               committeeNote }              // string | null
    ============================================================================ */
 
-const TODAY = new Date("2026-06-10");
+const TODAY = new Date();
 
 const META = {
-  refreshedMinutesAgo: 12,
+  freshness: "demo data",
   trackedMembers: 28,
   filings7d: 41,
 };
@@ -114,11 +114,152 @@ async function fetchQuote(ticker) {
   return STOCKS.find((s) => s.ticker === sym) || null;
 }
 
-/* ------------------------------------------------------------------------- */
+/* ----------------------------------------------------------------------------
+   LIVE DATA — fetches the congress tape from the Thesis backend
+   (/api/flow/congress, sourced from House/Senate STOCK Act disclosures).
+   The bundled MEMBERS/TRADES above are only the instant-render fallback while
+   the feed loads (Render free tier cold-starts) or if it's unreachable.
+--------------------------------------------------------------------------- */
+const API_BASE = import.meta.env.VITE_API_URL || "https://thesis-dashboard-api.onrender.com";
+
+/* The disclosure feed spells names inconsistently ("Rohit Khanna",
+   "Thomas H Tuberville"); canonicalize so grouping and follows work. */
+const NAME_ALIASES = {
+  "rohit khanna": "Ro Khanna",
+  "thomas h tuberville": "Tommy Tuberville",
+  "thomas tuberville": "Tommy Tuberville",
+  "michael t mccaul": "Michael McCaul",
+  "daniel crenshaw": "Dan Crenshaw",
+  "joshua gottheimer": "Josh Gottheimer",
+  "gilbert cisneros": "Gil Cisneros",
+  "gilbert ray cisneros jr": "Gil Cisneros",
+  "mark r warner": "Mark Warner",
+  "nancy patricia pelosi": "Nancy Pelosi",
+};
+
+/* Party/state/committees aren't in PTR filings — static info for the
+   watched-member roster the backend tracks. Unknown members degrade fine. */
+const MEMBER_INFO = {
+  "Nancy Pelosi": { party: "D", state: "CA", committees: [] },
+  "Paul Pelosi": { party: "D", state: "CA", committees: [] },
+  "Josh Gottheimer": { party: "D", state: "NJ", committees: ["Financial Services", "Intelligence"] },
+  "Tommy Tuberville": { party: "R", state: "AL", committees: ["Armed Services", "Agriculture"] },
+  "Michael McCaul": { party: "R", state: "TX", committees: ["Foreign Affairs", "Homeland Security"] },
+  "Ro Khanna": { party: "D", state: "CA", committees: ["Armed Services", "Oversight"] },
+  "Dan Crenshaw": { party: "R", state: "TX", committees: ["Energy & Commerce", "Intelligence"] },
+  "Mark Warner": { party: "D", state: "VA", committees: ["Intelligence", "Finance"] },
+  "Kevin McCarthy": { party: "R", state: "CA", committees: [] },
+  "Markwayne Mullin": { party: "R", state: "OK", committees: ["Armed Services", "Environment & Public Works"] },
+  "John Boozman": { party: "R", state: "AR", committees: ["Agriculture", "Appropriations"] },
+  "Scott Franklin": { party: "R", state: "FL", committees: ["Appropriations"] },
+  "Gil Cisneros": { party: "D", state: "CA", committees: ["Armed Services"] },
+  "Cleo Fields": { party: "D", state: "LA", committees: ["Financial Services"] },
+};
+
+const canonicalName = (raw) => {
+  const key = (raw || "").toLowerCase().replace(/[.,]/g, "").replace(/\s+/g, " ").trim();
+  return NAME_ALIASES[key] || (raw || "Unknown").trim();
+};
+const slugId = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+/* "$500,001 - $1,000,000" → { sizeMin: 500001, sizeMax: 1000000 } */
+const parseRange = (label) => {
+  const nums = (label || "").match(/[\d,]+/g)?.map((s) => +s.replace(/,/g, "")) || [];
+  return { sizeMin: nums[0] || 0, sizeMax: nums[1] || nums[0] || 0 };
+};
+
+const STOCK_BY_TICKER = Object.fromEntries(STOCKS.map((s) => [s.ticker, s]));
+
+function buildLiveData(rows) {
+  const trades = [];
+  rows.forEach((r, i) => {
+    const side = r.transaction === "BUY" ? "buy" : r.transaction === "SELL" ? "sell" : null;
+    const ticker = (r.ticker || "").toUpperCase();
+    const filedDate = r.filed || r.trade_date;
+    if (!side || !ticker || !filedDate) return;
+    const name = canonicalName(r.politician);
+    const known = STOCK_BY_TICKER[ticker];
+    trades.push({
+      id: `live-${i}`,
+      memberId: slugId(name),
+      memberName: name,
+      ticker,
+      company: known?.company || ticker,
+      sector: known?.sector || "",
+      side,
+      ...parseRange(r.amount_range),
+      tradeDate: r.trade_date || filedDate,
+      filedDate,
+      retSince: null,   // perf vs SPY needs a price feed; rendered as "—"
+      spySince: null,
+      committeeNote: null,
+      late: !!r.flagged,
+      docUrl: r.doc_url || null,
+      _chamber: r.chamber === "senate" ? "Senate" : r.chamber === "house" ? "House" : "",
+    });
+  });
+
+  const byMember = {};
+  trades.forEach((t) => {
+    const m = (byMember[t.memberId] = byMember[t.memberId] || {
+      id: t.memberId, name: t.memberName, chamber: "", count90: 0,
+    });
+    if (!m.chamber && t._chamber) m.chamber = t._chamber;
+    if (days(t.filedDate, TODAY) <= 90) m.count90 += 1;
+  });
+  const members = Object.values(byMember).map((m) => {
+    const info = MEMBER_INFO[m.name] || {};
+    return {
+      id: m.id,
+      name: m.name,
+      party: info.party || "—",
+      chamber: m.chamber || "House",
+      state: info.state || "",
+      committees: info.committees || [],
+      stats: { trades90d: m.count90, excessReturn1y: null, winRate: null },
+    };
+  });
+
+  const filings7d = trades.filter((t) => days(t.filedDate, TODAY) <= 7).length;
+  return { trades, members, filings7d };
+}
 
 function useThesisData() {
-  // Swap this for: fetch("https://data.thesis.jeremyxiang.com/latest.json")
-  return { members: MEMBERS, trades: TRADES, stocks: STOCKS, meta: META };
+  const [data, setData] = useState({
+    members: MEMBERS,
+    trades: TRADES,
+    stocks: STOCKS,
+    meta: { ...META, freshness: "connecting live feed…" },
+  });
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const r = await fetch(`${API_BASE}/api/flow/congress?days=120&all_tickers=true`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const d = await r.json();
+        const { trades, members, filings7d } = buildLiveData(d.trades || []);
+        if (trades.length === 0) throw new Error("empty feed");
+        if (cancelled) return;
+        const at = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+        setData({
+          members,
+          trades,
+          stocks: STOCKS,
+          meta: { trackedMembers: members.length, filings7d, freshness: `live · updated ${at}` },
+        });
+      } catch {
+        if (!cancelled) {
+          setData((prev) => ({
+            ...prev,
+            meta: { ...prev.meta, freshness: "demo data — live feed unreachable" },
+          }));
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  return data;
 }
 
 const fmtMoney = (n) =>
@@ -127,11 +268,17 @@ const fmtMoney = (n) =>
   : `$${n}`;
 
 const days = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
-const fmtDate = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+/* Date-only strings parse as UTC midnight; pin to local so filings don't
+   render a day early. */
+const fmtDate = (d) =>
+  new Date(String(d).includes("T") ? d : `${d}T00:00:00`)
+    .toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 export default function ThesisApp() {
   const { members, trades, stocks, meta } = useThesisData();
-  const [followed, setFollowed] = useState(new Set(["m2", "m3", "m7"]));
+  /* demo ids + live slug ids so the rail works with either data source */
+  const [followed, setFollowed] = useState(
+    new Set(["m2", "m3", "m7", "nancy-pelosi", "tommy-tuberville", "michael-mccaul"]));
   const [tracked, setTracked] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("thesis:tracked") || "null");
@@ -292,7 +439,7 @@ export default function ThesisApp() {
           />
           <div className="th-fresh" title="Data pipeline status">
             <span className="th-fresh-dot" />
-            refreshed {meta.refreshedMinutesAgo}m ago
+            {meta.freshness}
           </div>
         </div>
       </header>
@@ -316,9 +463,11 @@ export default function ThesisApp() {
                 <span className={`th-party th-party-${m.party}`}>{m.party}</span>
                 <span className="th-rail-name">{m.name}</span>
                 <span className="th-rail-meta">
-                  {recent} filings · <span className={m.stats.excessReturn1y >= 0 ? "pos" : "neg"}>
-                    {m.stats.excessReturn1y >= 0 ? "+" : ""}{m.stats.excessReturn1y}% vs SPY
-                  </span>
+                  {recent} filings{m.stats.excessReturn1y != null && (
+                    <> · <span className={m.stats.excessReturn1y >= 0 ? "pos" : "neg"}>
+                      {m.stats.excessReturn1y >= 0 ? "+" : ""}{m.stats.excessReturn1y}% vs SPY
+                    </span></>
+                  )}
                 </span>
               </button>
             );
@@ -366,7 +515,8 @@ export default function ThesisApp() {
               {visibleTrades.map((t) => {
                 const m = memberById[t.memberId];
                 const lag = days(t.tradeDate, t.filedDate);
-                const excess = +(t.retSince - t.spySince).toFixed(1);
+                const excess = t.retSince != null && t.spySince != null
+                  ? +(t.retSince - t.spySince).toFixed(1) : null;
                 const open = expanded === t.id;
                 return (
                   <div key={t.id} className={`th-row-wrap ${open ? "th-row-open" : ""}`}>
@@ -379,6 +529,7 @@ export default function ThesisApp() {
                           <span className={`th-side th-side-${t.side}`}>{t.side === "buy" ? "BUY" : "SELL"}</span>
                           <span className="th-ticker">{t.ticker}</span>
                           {t.committeeNote && <span className="th-flag" title={t.committeeNote}>⚑ committee</span>}
+                          {t.late && <span className="th-flag" title="Filed beyond the 45-day STOCK Act window">⚑ late</span>}
                         </span>
                       </span>
                       <span className="th-cell-lag">
@@ -386,8 +537,8 @@ export default function ThesisApp() {
                         <span className="th-lag-num">{lag}d</span>
                       </span>
                       <span className="th-cell-size">{fmtMoney(t.sizeMin)}–{fmtMoney(t.sizeMax)}</span>
-                      <span className={`th-cell-ret ${excess >= 0 ? "pos" : "neg"}`}>
-                        {excess >= 0 ? "+" : ""}{excess}%
+                      <span className={`th-cell-ret ${excess == null ? "" : excess >= 0 ? "pos" : "neg"}`}>
+                        {excess == null ? "—" : `${excess >= 0 ? "+" : ""}${excess}%`}
                       </span>
                     </button>
                     {open && <TradeDetail trade={t} member={m} excess={excess} />}
@@ -471,7 +622,9 @@ export default function ThesisApp() {
 
           {tab === "members" && (
             <div className="th-member-grid">
-              {[...members].sort((a, b) => b.stats.excessReturn1y - a.stats.excessReturn1y).map((m) => (
+              {[...members].sort((a, b) =>
+                ((b.stats.excessReturn1y ?? -1e9) - (a.stats.excessReturn1y ?? -1e9)) ||
+                (b.stats.trades90d - a.stats.trades90d)).map((m) => (
                 <div key={m.id} className="th-member-card">
                   <div className="th-member-top">
                     <span className={`th-party th-party-${m.party}`}>{m.party}</span>
@@ -485,9 +638,11 @@ export default function ThesisApp() {
                     </button>
                   </div>
                   <div className="th-member-stats">
-                    <div><b className={m.stats.excessReturn1y >= 0 ? "pos" : "neg"}>
-                      {m.stats.excessReturn1y >= 0 ? "+" : ""}{m.stats.excessReturn1y}%</b><i>vs SPY, 1y</i></div>
-                    <div><b>{m.stats.winRate}%</b><i>win rate</i></div>
+                    <div>{m.stats.excessReturn1y != null
+                      ? <b className={m.stats.excessReturn1y >= 0 ? "pos" : "neg"}>
+                          {m.stats.excessReturn1y >= 0 ? "+" : ""}{m.stats.excessReturn1y}%</b>
+                      : <b>—</b>}<i>vs SPY, 1y</i></div>
+                    <div><b>{m.stats.winRate != null ? `${m.stats.winRate}%` : "—"}</b><i>win rate</i></div>
                     <div><b>{m.stats.trades90d}</b><i>trades, 90d</i></div>
                   </div>
                   {m.committees.length > 0 && (
@@ -519,18 +674,22 @@ export default function ThesisApp() {
                 </div>
               ))}
 
-              <h3 className="th-signal-h">Committee-aligned trades <span>jurisdiction overlaps the sector traded</span></h3>
-              {trades.filter((t) => t.committeeNote).map((t) => {
-                const m = memberById[t.memberId];
-                return (
-                  <div key={t.id} className="th-signal-card th-signal-thin">
-                    <span className={`th-side th-side-${t.side}`}>{t.side.toUpperCase()}</span>
-                    <span className="th-ticker">{t.ticker}</span>
-                    <span className="th-signal-co">{m.name}</span>
-                    <span className="th-signal-note">{t.committeeNote}</span>
-                  </div>
-                );
-              })}
+              {trades.some((t) => t.committeeNote) && (
+                <>
+                  <h3 className="th-signal-h">Committee-aligned trades <span>jurisdiction overlaps the sector traded</span></h3>
+                  {trades.filter((t) => t.committeeNote).map((t) => {
+                    const m = memberById[t.memberId];
+                    return (
+                      <div key={t.id} className="th-signal-card th-signal-thin">
+                        <span className={`th-side th-side-${t.side}`}>{t.side.toUpperCase()}</span>
+                        <span className="th-ticker">{t.ticker}</span>
+                        <span className="th-signal-co">{m.name}</span>
+                        <span className="th-signal-note">{t.committeeNote}</span>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
             </div>
           )}
         </main>
@@ -772,17 +931,21 @@ function TradeDetail({ trade, member, excess }) {
         </div>
         <div>
           <div className="th-detail-k">{trade.ticker} since trade</div>
-          <div className={`th-detail-v ${trade.retSince >= 0 ? "pos" : "neg"}`}>
-            {trade.retSince >= 0 ? "+" : ""}{trade.retSince}%
+          <div className={`th-detail-v ${trade.retSince == null ? "" : trade.retSince >= 0 ? "pos" : "neg"}`}>
+            {trade.retSince == null ? "—" : `${trade.retSince >= 0 ? "+" : ""}${trade.retSince}%`}
           </div>
         </div>
         <div>
           <div className="th-detail-k">SPY same period</div>
-          <div className="th-detail-v">{trade.spySince >= 0 ? "+" : ""}{trade.spySince}%</div>
+          <div className="th-detail-v">
+            {trade.spySince == null ? "—" : `${trade.spySince >= 0 ? "+" : ""}${trade.spySince}%`}
+          </div>
         </div>
         <div>
           <div className="th-detail-k">Excess return</div>
-          <div className={`th-detail-v ${excess >= 0 ? "pos" : "neg"}`}>{excess >= 0 ? "+" : ""}{excess}%</div>
+          <div className={`th-detail-v ${excess == null ? "" : excess >= 0 ? "pos" : "neg"}`}>
+            {excess == null ? "—" : `${excess >= 0 ? "+" : ""}${excess}%`}
+          </div>
         </div>
         <div>
           <div className="th-detail-k">Est. size midpoint</div>
@@ -790,6 +953,13 @@ function TradeDetail({ trade, member, excess }) {
         </div>
       </div>
       {trade.committeeNote && <div className="th-detail-note">⚑ {trade.committeeNote}</div>}
+      {trade.docUrl && (
+        <div className="th-detail-note">
+          <a href={trade.docUrl} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
+            View original filing ↗
+          </a>
+        </div>
+      )}
       <div className="th-mirror">
         <span className="th-detail-k">Mirror calculator</span>
         <label>Portfolio $
