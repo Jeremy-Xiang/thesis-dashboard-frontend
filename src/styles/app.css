@@ -15,6 +15,7 @@ html, body, #root {
   font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px;
 }
 .thesis-root * { box-sizing: border-box; }
+.th-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .thesis-root ::-webkit-scrollbar { width: 8px; height: 8px; }
 .thesis-root ::-webkit-scrollbar-track { background: var(--ink); }
 .thesis-root ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
@@ -52,7 +53,7 @@ html, body, #root {
 .th-stat { padding: 14px 20px; border-right: 1px solid var(--line); }
 .th-stat:first-child { padding-left: 0; }
 .th-stat:last-child { border-right: none; padding-right: 0; }
-.th-stat-v { font-family: 'Fraunces', serif; font-weight: 500; font-size: 24px; font-variant-numeric: tabular-nums; }
+.th-stat-v { font-size: 22px; font-variant-numeric: tabular-nums; }
 .th-stat-v small { font-size: 12px; color: var(--muted); font-family: 'IBM Plex Sans', sans-serif; }
 .th-stat-l { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
 
