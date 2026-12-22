@@ -25,9 +25,13 @@ export function lagLayout(trades, width) {
   const height = new Map();
   const placed = ordered.map((t) => {
     const over = t.lagDays > AXIS_MAX;
-    const cx = over ? overX : x(t.lagDays);
-    /* Marks closer than one mark width share a column. A column never spans the deadline. */
-    const column = over ? "over" : `${t.late}:${Math.floor(cx / MARK)}`;
+    /* Marks closer than one mark width stack in one straight column, centred on
+       it but never pushed past the last on-time day or the first late one. */
+    const slot = Math.floor(x(t.lagDays) / MARK);
+    const centre = (slot + 0.5) * MARK;
+    const cx = over ? overX
+      : t.late ? Math.max(centre, x(FILING_WINDOW_DAYS + 1)) : Math.min(centre, x(FILING_WINDOW_DAYS));
+    const column = over ? "over" : `${t.late}:${slot}`;
     const level = height.get(column) || 0;
     height.set(column, level + 1);
     return { trade: t, x: cx, level };

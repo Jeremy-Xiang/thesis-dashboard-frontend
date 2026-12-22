@@ -257,6 +257,7 @@ html, body, #root {
 
 @media (max-width: 480px) {
   .th-stats { grid-template-columns: 1fr 1fr; }
+  .th-stat-v small { display: block; margin-left: 0; }
   .th-stat, .th-stat:first-child, .th-stat:last-child { padding: 12px 8px 12px 0; }
   .th-stat:nth-child(even) { padding-left: 16px; border-right: none; }
   .th-tabs { gap: 0; }
