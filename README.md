@@ -19,6 +19,14 @@ The app makes one request on every page load:
 
 Party, state and company names come from a hand maintained list in `src/data/reference.js`, not from the filings.
 
+## Views
+
+- The Tape opens with a disclosure lag field: one mark per filing row with a known lag, placed by days from trade to filing, with the 45 day line. Rows without a usable lag are counted underneath. Point at, tap or tab to a mark to read it; select it to open the row.
+- Stocks and Signals show a buys against sells bar per ticker, counted from filing rows, with the numbers printed.
+- The headline numbers flip once, when real data first arrives.
+- The tab and filters are kept in the address (`?tab=stocks&side=buy`), so a view can be shared or reloaded. Tabs work with the arrow, Home and End keys.
+- With reduced motion turned on, nothing animates.
+
 ## Limits
 
 - No prices or returns.

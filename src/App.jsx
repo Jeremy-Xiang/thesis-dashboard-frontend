@@ -37,7 +37,10 @@ export default function ThesisApp() {
   useEffect(() => {
     const search = writeView(window.location.search,
       { tab, q: query, side: sideFilter, chamber: chamberFilter, following: followedOnly, stock: stockQuery });
-    window.history.replaceState(null, "", `${window.location.pathname}${search}${window.location.hash}`);
+    /* Safari throws if this is called very often. The view still works then. */
+    try {
+      window.history.replaceState(null, "", `${window.location.pathname}${search}${window.location.hash}`);
+    } catch { /* keep the previous address */ }
   }, [tab, query, sideFilter, chamberFilter, followedOnly, stockQuery]);
 
   const memberById = useMemo(() => Object.fromEntries(members.map((m) => [m.id, m])), [members]);
@@ -85,12 +88,12 @@ export default function ThesisApp() {
           <main className="th-main"><FeedPlaceholder status={status} retry={feed.retry} /></main>
         ) : (
           <>
-            <div className="th-stats">
+            {trades.length > 0 && <div className="th-stats">
               <Stat label="members in feed" value={members.length} />
               <Stat label="transactions filed, last 7 days" value={select.filedWithin(trades, today, 7)} />
               <Stat label="tickers with a cluster" value={clusters.length} />
               <Stat label="median filing lag" value={medianLag == null ? NA : `${medianLag}d`} note="of 45d allowed" />
-            </div>
+            </div>}
             {skippedCount > 0 && (
               <div className="th-notice">{plural(skippedCount, "row")} not shown (missing ticker or member name).</div>
             )}
@@ -99,7 +102,7 @@ export default function ThesisApp() {
               <main className="th-main"><div className="th-state">The feed returned no filings to show.</div></main>
             ) : (
               <div className="th-body">
-                <aside className="th-rail">
+                <aside className={`th-rail ${followed.size === 0 ? "th-rail-bare" : ""}`}>
                   <div className="th-rail-title">Following · {followedHere.length}</div>
                   {followedHere.map((m) => (
                     <button type="button" key={m.id} className="th-rail-card" onClick={() => { setQuery(m.name); setTab("tape"); }}>

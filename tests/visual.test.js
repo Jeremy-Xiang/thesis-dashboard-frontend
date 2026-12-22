@@ -46,6 +46,20 @@ describe("disclosure lag layout", () => {
     expect(Math.min(...l.marks.map((m) => m.y))).toBeGreaterThanOrEqual(0);
   });
 
+  it("never partly overlaps columns, and stacks buys under sells", () => {
+    const made = normalizeRows(Array.from({ length: 400 }, (_, i) =>
+      row("2026-06-01", new Date(Date.UTC(2026, 5, 1 + (i % 130))).toISOString().slice(0, 10), i % 2 ? "BUY" : "SELL"))).trades;
+    for (const width of [280, 341, 866]) {
+      const l = lagLayout(made, width);
+      const xs = [...new Set(l.marks.map((m) => m.x))].sort((a, b) => a - b);
+      xs.slice(1, -1).forEach((v, i) => expect(v - xs[i]).toBeGreaterThanOrEqual(MARK - 1e-9));
+      for (const v of xs) {
+        const col = l.marks.filter((m) => m.x === v).sort((a, b) => b.y - a.y).map((m) => m.trade.side);
+        expect(col).toEqual([...col].sort());
+      }
+    }
+  });
+
   it("finds the closest mark only when one is near", () => {
     const marks = [{ x: 10, y: 10 }, { x: 20, y: 10 }];
     expect(nearestMark(marks, 19, 10)).toBe(1);

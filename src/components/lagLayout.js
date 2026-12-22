@@ -20,20 +20,22 @@ export function lagLayout(trades, width) {
   const limitX = PAD + ((FILING_WINDOW_DAYS + 0.5) / max) * span + GAP / 2;
   const overX = width - PAD - MARK / 2;
 
-  const ordered = [...known].sort((a, b) =>
-    a.lagDays - b.lagDays || SIDE_ORDER[a.side] - SIDE_ORDER[b.side] || a.id.localeCompare(b.id));
+  /* Columns are counted outward from the deadline line, so neighbours never
+     overlap and nothing crosses it. */
+  const column = (t) => {
+    if (t.lagDays > AXIS_MAX) return overX;
+    const edge = x(t.late ? FILING_WINDOW_DAYS + 1 : FILING_WINDOW_DAYS);
+    const steps = Math.floor(Math.abs(x(t.lagDays) - edge) / MARK);
+    return t.late ? edge + steps * MARK : edge - steps * MARK;
+  };
+  /* Within a column, buys sit at the bottom, then sells, then the rest, so a
+     crowded column still reads as a stack. */
+  const ordered = known.map((t) => ({ t, x: column(t) })).sort((a, b) =>
+    a.x - b.x || SIDE_ORDER[a.t.side] - SIDE_ORDER[b.t.side] || a.t.lagDays - b.t.lagDays || a.t.id.localeCompare(b.t.id));
   const height = new Map();
-  const placed = ordered.map((t) => {
-    const over = t.lagDays > AXIS_MAX;
-    /* Marks closer than one mark width stack in one straight column, centred on
-       it but never pushed past the last on-time day or the first late one. */
-    const slot = Math.floor(x(t.lagDays) / MARK);
-    const centre = (slot + 0.5) * MARK;
-    const cx = over ? overX
-      : t.late ? Math.max(centre, x(FILING_WINDOW_DAYS + 1)) : Math.min(centre, x(FILING_WINDOW_DAYS));
-    const column = over ? "over" : `${t.late}:${slot}`;
-    const level = height.get(column) || 0;
-    height.set(column, level + 1);
+  const placed = ordered.map(({ t, x: cx }) => {
+    const level = height.get(cx) || 0;
+    height.set(cx, level + 1);
     return { trade: t, x: cx, level };
   });
 
@@ -47,7 +49,7 @@ export function lagLayout(trades, width) {
     excluded: trades.length - known.length,
     late: known.filter((t) => t.late).length,
     ticks: ticks.map((d) => ({ d, x: x(d) })),
-    limitX, plotH, overX: overflow ? overX : null, max,
+    limitX, plotH, dense: step < MARK, overX: overflow ? overX : null, max,
   };
 }
 

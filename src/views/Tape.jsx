@@ -33,7 +33,7 @@ export default function Tape({ sideFilter, setSideFilter, chamberFilter, setCham
 
       <div className="th-legend">
         <span>filed</span><span>member / security</span>
-        <span>filing lag: trade to disclosure (45d window)</span>
+        <span>filing lag (45d window)</span>
         <span>reported size</span>
       </div>
 

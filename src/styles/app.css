@@ -45,7 +45,7 @@ html, body, #root {
 .th-search::placeholder { color: var(--muted); }
 .th-fresh { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px;
   font-family: 'IBM Plex Mono', monospace; }
-.th-fresh-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--buy);
+.th-fresh-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--buy);
   box-shadow: 0 0 6px var(--buy); }
 
 .th-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -61,7 +61,11 @@ html, body, #root {
 @media (max-width: 860px) { .th-body { grid-template-columns: 1fr; } }
 
 .th-rail { border-right: 1px solid var(--line); padding: 16px; }
-@media (max-width: 860px) { .th-rail { border-right: none; border-bottom: 1px solid var(--line); } }
+@media (max-width: 860px) {
+  .th-rail { border-right: none; border-bottom: 1px solid var(--line); }
+  /* nothing followed: the hint would only push the filings off a phone screen */
+  .th-rail-bare { display: none; }
+}
 .th-rail-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em;
   color: var(--muted); margin-bottom: 10px; }
 .th-rail-card { display: flex; flex-direction: column; align-items: flex-start; width: 100%;
@@ -286,4 +290,7 @@ html, body, #root {
 .th-mark > * { stroke: var(--panel); stroke-width: 1; }
 .th-mark.th-mark-on > *, .th-mark:focus-visible > * { stroke: var(--paper); stroke-width: 2.5; }
 .thesis-root .th-mark:focus-visible { outline: none; }
-.th-lagfield-read { min-height: 3em; margin-top: 4px; font-size: 12.5px; line-height: 1.5; color: var(--text); }
+/* crowded columns overlap, where an outline would blacken the colour */
+.th-lagfield-dense .th-mark:not(.th-mark-on):not(:focus-visible) > * { stroke: none; }
+.th-mark-ring { stroke: var(--paper); stroke-width: 2.5; pointer-events: none; }
+.th-lagfield-read { min-height: 1.5em; margin-top: 4px; font-size: 12.5px; line-height: 1.5; color: var(--text); }

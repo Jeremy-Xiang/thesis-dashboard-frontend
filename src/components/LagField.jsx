@@ -47,6 +47,8 @@ export default function LagField({ trades, onOpen, today }) {
   const found = marks.findIndex((m) => m.trade.id === cursor);
   const tabStop = found === -1 ? 0 : found;
   const shown = marks.find((m) => m.trade.id === (hover ?? cursor));
+  /* Formatting dates for thousands of marks on every hover is slow. */
+  const labels = useMemo(() => layout?.marks.map((m) => describe(m.trade, today)), [layout, today]);
   const height = layout ? TOP + layout.plotH + AXIS : 0;
 
   const under = (e) => {
@@ -80,7 +82,7 @@ export default function LagField({ trades, onOpen, today }) {
       </figcaption>
       <div ref={box} className="th-lagfield-plot">
         {layout && marks.length > 0 && (
-          <svg width={width} height={height} role="group"
+          <svg width={width} height={height} role="group" className={layout.dense ? "th-lagfield-dense" : undefined}
                aria-label={`Disclosure lag, ${plural(marks.length, "filing row")}. Arrow keys move between marks, Enter opens the row.`}
                style={{ cursor: hover ? "pointer" : "default" }}
                onPointerMove={(e) => setHover(under(e))}
@@ -99,13 +101,18 @@ export default function LagField({ trades, onOpen, today }) {
               )}
               {marks.map((m, i) => (
                 <g key={m.trade.id} data-mark={m.trade.id} role="button" tabIndex={i === tabStop ? 0 : -1}
-                   aria-label={describe(m.trade, today)}
+                   aria-label={labels[i]}
                    className={`th-mark th-mark-${m.trade.side} ${shown === m ? "th-mark-on" : ""}`}
                    transform={`translate(${m.x} ${m.y})`}
                    onFocus={() => setCursor(m.trade.id)} onKeyDown={(e) => onKey(e, i)}>
                   <Shape side={m.trade.side} />
                 </g>
               ))}
+              {layout.dense && shown && (
+                <g className={`th-mark-ring th-mark-${shown.trade.side}`} transform={`translate(${shown.x} ${shown.y})`} aria-hidden="true">
+                  <Shape side={shown.trade.side} />
+                </g>
+              )}
             </g>
           </svg>
         )}
