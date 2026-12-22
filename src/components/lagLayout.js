@@ -36,7 +36,7 @@ export function lagLayout(trades, width) {
   const tallest = Math.max(0, ...height.values());
   const step = tallest > 1 ? Math.min(MARK + 1, (PLOT_MAX_H - MARK) / (tallest - 1)) : MARK + 1;
   const plotH = Math.max(PLOT_MIN_H, MARK + Math.max(0, tallest - 1) * step);
-  const ticks = [0, 15, 30, FILING_WINDOW_DAYS, 60, 90, 120].filter((d) => d <= max);
+  const ticks = [0, 15, 30, FILING_WINDOW_DAYS, 60, 90, 120].filter((d) => d <= max && !(overflow && d === max)); // the overflow label sits there
 
   return {
     marks: placed.map((p) => ({ trade: p.trade, x: p.x, y: plotH - MARK / 2 - p.level * step })),

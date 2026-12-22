@@ -95,7 +95,7 @@ export default function LagField({ trades, onOpen, today }) {
                 <text key={t.d} x={t.x} y={layout.plotH + 15} textAnchor={t.d === 0 ? "start" : "middle"}>{t.d}</text>
               ))}
               {layout.overX != null && (
-                <text x={width - 2} y={layout.plotH + 15} textAnchor="end">over {layout.max}</text>
+                <text x={width - 2} y={layout.plotH + 15} textAnchor="end">{`>${layout.max}`}</text>
               )}
               {marks.map((m, i) => (
                 <g key={m.trade.id} data-mark={m.trade.id} role="button" tabIndex={i === tabStop ? 0 : -1}
