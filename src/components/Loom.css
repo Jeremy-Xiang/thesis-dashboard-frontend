@@ -1,0 +1,34 @@
+/* Disclosure loom. Sits in the night band; its bottom rail is the edge of the paper. */
+/* The headline changes on every day the line passes. Containment keeps that
+   from re-laying out the thousands of rows below it. */
+.th-loom { margin: 0; }
+.th-loom > .th-night, .th-loom > .th-shell { contain: layout; }
+.th-loom-say { margin: 0; max-width: 30em; font-family: 'Fraunces', Georgia, serif; font-weight: 500;
+  font-size: clamp(21px, 2.6vw, 31px); line-height: 1.18; letter-spacing: -0.012em;
+  font-variant-numeric: tabular-nums; color: var(--text); padding-top: 22px; }
+.th-loom-late { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: #FFC857; min-height: 1.45em; }
+.th-loom-months { position: relative; height: 20px; margin-top: 10px; font-size: 11.5px; color: var(--muted); }
+.th-loom-months span { position: absolute; bottom: 2px; padding-left: 5px; white-space: nowrap; }
+.th-loom-stage { position: relative; height: 300px; touch-action: pan-y; user-select: none;
+  -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.th-loom-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.thesis-root .th-loom-stage:focus-visible { outline: 2px solid #FFC857; outline-offset: 3px; }
+@media (max-width: 560px) {
+  .th-loom-say { padding-top: 14px; min-height: calc(2.36em + 14px); }
+  .th-loom-late { min-height: 2.9em; font-size: 13.5px; }
+  .th-loom-stage { height: 216px; }
+}
+
+/* Below the rail, on paper. */
+.th-loom-foot { position: relative; height: 30px; }
+.th-loom-thumb { position: absolute; left: 0; top: 0; width: 0; display: flex; justify-content: center; will-change: transform; }
+.th-loom-thumb span { flex: none; margin-top: -1px; padding: 3px 9px 4px; border-radius: 0 0 6px 6px; white-space: nowrap;
+  background: #10131C; color: #F4F6F1; font: 500 12px 'IBM Plex Mono', ui-monospace, monospace; }
+.th-loom-read { margin: 2px 0 8px; min-height: 3em; font-size: 13.5px; line-height: 1.5; color: var(--text); }
+.th-loom-read .th-btn { margin-left: 4px; }
+.th-loom-note { margin: 0; padding-bottom: 14px; font-size: 12.5px; line-height: 1.55; color: var(--muted);
+  border-bottom: 1px solid var(--line); }
+.thesis-root .th-loom-peak { padding: 0; color: var(--text); text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: var(--line-strong); }
+.thesis-root .th-loom-peak:hover { text-decoration-color: currentColor; }
+@media (max-width: 560px) { .th-loom-read { min-height: 4.5em; } }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeRows } from "../src/data/normalize.js";
-import { lagLayout, nearestMark, MARK } from "../src/components/lagLayout.js";
+import { loomModel, crossedOn, crossAt, nearestCrossing, LEAD_DAYS } from "../src/components/loomLayout.js";
 import { parseView, writeView } from "../src/components/urlState.js";
 import fixture from "./fixtures/congress.json";
 
@@ -9,61 +9,72 @@ const row = (trade_date, filed, transaction = "BUY") => ({
   amount_range: "$1,001 - $15,000", chamber: "house",
 });
 
-describe("disclosure lag layout", () => {
+describe("disclosure loom", () => {
   const { trades } = normalizeRows(fixture.trades);
+  const known = trades.filter((t) => t.lagDays != null);
+  const day = (m, iso) => Math.round((Date.parse(iso) - Date.parse(m.start)) / 86400000);
 
-  it("draws one mark per row with a known lag and counts the rest", () => {
-    const known = trades.filter((t) => t.lagDays != null).length;
-    const l = lagLayout(trades, 800);
-    expect(l.marks).toHaveLength(known);
-    expect(l.excluded).toBe(trades.length - known);
-    expect(l.excluded).toBeGreaterThan(0);
+  it("draws one thread per row with a known lag and counts the rest", () => {
+    const m = loomModel(trades);
+    expect(m.threads).toHaveLength(known.length);
+    expect(m.shown).toBe(known.length);
+    expect(m.excluded).toBe(trades.length - known.length);
+    expect(m.excluded).toBeGreaterThan(0);
   });
 
-  it("keeps 45 day marks before the line and 46 day marks after it, clear of it", () => {
-    const made = normalizeRows([row("2026-09-01", "2026-10-16"), row("2026-09-01", "2026-10-17")]).trades;
-    for (const width of [280, 340, 900]) {
-      const l = lagLayout(made, width);
-      const [at45, at46] = l.marks;
-      expect(at45.x + MARK / 2).toBeLessThan(l.limitX);
-      expect(at46.x - MARK / 2).toBeGreaterThan(l.limitX);
-      expect(l.late).toBe(1);
+  it("counts, for every day, exactly the rows traded by then and not yet filed", () => {
+    const m = loomModel(trades);
+    for (let d = 0; d <= m.span; d++) {
+      const iso = m.dateOf(d);
+      const waiting = known.filter((t) => t.tradeDate <= iso && iso < t.filedDate);
+      expect(m.hidden[d]).toBe(waiting.length);
+      expect(m.hiddenLate[d]).toBe(waiting.filter((t) => t.late).length);
+      expect(crossedOn(m, d).map((th) => th.trade.id).sort()).toEqual(waiting.map((t) => t.id).sort());
+    }
+    expect(m.hidden[m.peak]).toBe(Math.max(...m.hidden));
+    expect(m.hidden[m.span]).toBe(0);
+  });
+
+  it("crosses a thread from its trade day up to the day before it is filed", () => {
+    const m = loomModel(normalizeRows([row("2026-09-01", "2026-09-04"), row("2026-09-02", "2026-09-02")]).trades);
+    expect(m.hidden).toEqual([1, 1, 1, 0]);
+    const [th] = m.threads;
+    expect(crossAt(th, 0)).toBeCloseTo(1 / 6);
+    expect(crossAt(th, 2)).toBeCloseTo(5 / 6);
+  });
+
+  it("keeps the scale when filters remove rows, and counts only the rows kept", () => {
+    const all = loomModel(trades);
+    const keep = new Set(known.filter((t) => t.side === "sell").map((t) => t.id));
+    const m = loomModel(trades, keep);
+    expect([m.start, m.span]).toEqual([all.start, all.span]);
+    expect(m.threads).toHaveLength(all.threads.length);
+    expect(m.shown).toBe(keep.size);
+    for (let d = 0; d <= m.span; d++) {
+      const iso = m.dateOf(d);
+      expect(m.hidden[d]).toBe(known.filter((t) => keep.has(t.id) && t.tradeDate <= iso && iso < t.filedDate).length);
     }
   });
 
-  it("keeps very long lags on screen in an overflow column", () => {
-    const made = normalizeRows([row("2025-01-01", "2026-12-01"), row("2026-11-01", "2026-11-05")]).trades;
-    const l = lagLayout(made, 340);
-    expect(l.overX).not.toBeNull();
-    expect(Math.max(...l.marks.map((m) => m.x))).toBeLessThanOrEqual(340);
+  it("lets a very old trade enter from the left edge instead of stretching the scale", () => {
+    const m = loomModel(normalizeRows([row("2024-01-01", "2026-12-01"), row("2026-11-01", "2026-11-05")]).trades);
+    expect(m.early).toBe(1);
+    expect(m.span).toBeLessThanOrEqual(LEAD_DAYS + 30);
+    expect(m.hidden[day(m, "2026-11-10")]).toBe(1);
   });
 
-  it("stays within its height with thousands of rows on one day", () => {
-    const made = normalizeRows(Array.from({ length: 2000 }, () => row("2026-11-01", "2026-11-20"))).trades;
-    const l = lagLayout(made, 340);
-    expect(l.marks).toHaveLength(2000);
-    expect(l.plotH).toBeLessThanOrEqual(132);
-    expect(Math.min(...l.marks.map((m) => m.y))).toBeGreaterThanOrEqual(0);
+  it("has nothing to draw when no row has a usable lag", () => {
+    expect(loomModel([])).toBeNull();
+    expect(loomModel(normalizeRows([row("2026-12-01", "not a date")]).trades)).toBeNull();
   });
 
-  it("never partly overlaps columns, and stacks buys under sells", () => {
-    const made = normalizeRows(Array.from({ length: 400 }, (_, i) =>
-      row("2026-06-01", new Date(Date.UTC(2026, 5, 1 + (i % 130))).toISOString().slice(0, 10), i % 2 ? "BUY" : "SELL"))).trades;
-    for (const width of [280, 341, 866]) {
-      const l = lagLayout(made, width);
-      const xs = [...new Set(l.marks.map((m) => m.x))].sort((a, b) => a - b);
-      xs.slice(1, -1).forEach((v, i) => expect(v - xs[i]).toBeGreaterThanOrEqual(MARK - 1e-9));
-      for (const v of xs) {
-        const col = l.marks.filter((m) => m.x === v).sort((a, b) => b.y - a.y).map((m) => m.trade.side);
-        expect(col).toEqual([...col].sort());
-      }
-    }
-  });
-
-  it("finds the closest mark only when one is near", () => {
-    const marks = [{ x: 10, y: 10 }, { x: 20, y: 10 }];
-    expect(nearestMark(marks, 19, 10)).toBe(1);
-    expect(nearestMark(marks, 200, 10)).toBe(-1);
+  it("picks the bead closest to a height on the line, only within reach", () => {
+    const m = loomModel(normalizeRows([row("2026-09-01", "2026-09-11"), row("2026-09-05", "2026-09-07")]).trades);
+    const on = crossedOn(m, 5);
+    expect(on).toHaveLength(2);
+    expect(nearestCrossing(on, 5, 0.5, 0.1)).toBe(m.threads[0]);
+    expect(nearestCrossing(on, 5, 0.78, 0.1)).toBe(m.threads[1]);
+    expect(nearestCrossing(on, 5, 0.2, 0.1)).toBeNull();
   });
 });
 

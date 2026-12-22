@@ -21,11 +21,14 @@ Party, state and company names come from a hand maintained list in `src/data/ref
 
 ## Views
 
-- The Tape opens with a disclosure lag field: one mark per filing row with a known lag, placed by days from trade to filing, with the 45 day line. Rows without a usable lag are counted underneath. Point at, tap or tab to a mark to read it; select it to open the row.
+- The page opens with the disclosure loom. Every filing row with a known lag is one thread, from its trade date on the top rail to its filing date on the bottom rail. The upright line marks one day and crosses exactly the trades made by the end of that day and not yet filed, so the headline count is the number of threads it crosses. The dashed guide shows 45 days from that day. Rows without a usable lag are counted underneath, never drawn.
+- The line first rests on the day with the most trades waiting. Drag it, or focus it and use the arrow keys: left and right move a day, Page Up and Page Down a week, up and down step through the trades on the line, Enter opens the row. A mouse click on a bead opens its row; a tap selects it and shows an Open row button.
+- Search and the tape filters light the matching threads and recount. The day scale never changes with filters.
+- The loom is a 2D canvas with no library. Threads at rest are painted once and reused, and nothing is drawn while the line is still.
 - Stocks and Signals show a buys against sells bar per ticker, counted from filing rows, with the numbers printed.
 - The headline numbers flip once, when real data first arrives.
 - The tab and filters are kept in the address (`?tab=stocks&side=buy`), so a view can be shared or reloaded. Tabs work with the arrow, Home and End keys.
-- With reduced motion turned on, nothing animates.
+- With reduced motion turned on, nothing animates: the line jumps, and threads do not ring.
 
 ## Limits
 

@@ -1,4 +1,3 @@
-import LagField from "../components/LagField.jsx";
 import Seg from "../components/Seg.jsx";
 import LagBar from "../components/LagBar.jsx";
 import Party from "../components/Party.jsx";
@@ -8,14 +7,6 @@ import TradeDetail from "./TradeDetail.jsx";
 
 export default function Tape({ sideFilter, setSideFilter, chamberFilter, setChamberFilter, followedOnly,
   setFollowedOnly, visibleTrades, memberById, expanded, setExpanded, today }) {
-  /* Open the row behind a mark and put keyboard focus on it. */
-  const openRow = (id) => {
-    setExpanded(id);
-    const row = document.querySelector(`[data-trade="${CSS.escape(id)}"]`);
-    row?.focus({ preventScroll: true });
-    row?.scrollIntoView({ block: "center" });
-  };
-
   return (
     <>
       <div className="th-filters">
@@ -28,8 +19,6 @@ export default function Tape({ sideFilter, setSideFilter, chamberFilter, setCham
           Following only
         </label>
       </div>
-
-      {visibleTrades.length > 0 && <LagField trades={visibleTrades} onOpen={openRow} today={today} />}
 
       <div className="th-legend">
         <span>filed</span><span>member / security</span>

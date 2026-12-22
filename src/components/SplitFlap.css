@@ -1,10 +1,10 @@
-/* Paper characters on ink flaps. */
+/* Small pieces of the night band, set on the paper. */
 .sf-board { display: inline-block; }
 .sf-cells { user-select: none; display: inline-flex; gap: 2px; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
 .sf-cell {
   position: relative; display: inline-block; min-width: 1.1ch; padding: 2px 4px; text-align: center;
-  color: var(--paper); background: linear-gradient(var(--panel2) 50%, var(--panel) 50%);
-  border: 1px solid var(--line); border-radius: 3px; font-weight: 500;
+  color: #F4F6F1; background: linear-gradient(#232A3B 50%, #1A1F2D 50%);
+  border-radius: 3px; font-weight: 500;
 }
 /* the hinge across the middle of each flap */
 .sf-cell::after {

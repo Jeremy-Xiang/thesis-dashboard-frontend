@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./styles/app.css";
 import useThesisData from "./data/useThesisData.js";
 import useStoredSet from "./data/useStoredSet.js";
@@ -9,6 +9,7 @@ import Party from "./components/Party.jsx";
 import FeedStatus from "./components/FeedStatus.jsx";
 import FeedPlaceholder from "./components/FeedPlaceholder.jsx";
 import Tabs from "./components/Tabs.jsx";
+import Loom from "./components/Loom.jsx";
 import { TABS, parseView, writeView } from "./components/urlState.js";
 import { fmtDate, NA, plural } from "./components/format.js";
 import Tape from "./views/Tape.jsx";
@@ -64,16 +65,35 @@ export default function ThesisApp() {
       .sort((a, b) => (b.filedDate || "").localeCompare(a.filedDate || ""));
   }, [trades, query, sideFilter, chamberFilter, followedOnly, followed, memberById]);
 
+  /* The loom keeps every thread on one scale and lights the rows the filters keep. */
+  const filtering = query.trim() !== "" || sideFilter !== "all" || chamberFilter !== "all" || followedOnly;
+  const activeIds = useMemo(() => (filtering ? new Set(visibleTrades.map((t) => t.id)) : null), [filtering, visibleTrades]);
+
+  /* Open the row behind a thread: switch to the tape, expand it, then move focus to it. */
+  const wanted = useRef(null);
+  const openRow = useCallback((id) => {
+    wanted.current = id;
+    setTab("tape");
+    setExpanded(id);
+  }, []);
+  useEffect(() => {
+    if (!wanted.current || tab !== "tape" || expanded !== wanted.current) return;
+    const row = document.querySelector(`[data-trade="${CSS.escape(wanted.current)}"]`);
+    wanted.current = null;
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "center" });
+  }, [tab, expanded]);
+
   const followedHere = members.filter((m) => followed.has(m.id));
   const followedMissing = [...followed].filter((id) => !memberById[id]);
 
   return (
     <div className="thesis-root">
-      <div className="th-shell">
-        <header className="th-header">
+      <div className="th-night"><div className="th-shell">
+        <header className={`th-header ${hasData && trades.length > 0 ? "th-header-alone" : ""}`}>
           <div className="th-wordmark">
             <span className="th-wordmark-plate">Thesis</span>
-            <span className="th-tagline">congressional trading intelligence</span>
+            <span className="th-tagline">what Congress traded, and when the public found out</span>
           </div>
           <div className="th-header-right">
             {hasData && (
@@ -83,6 +103,9 @@ export default function ThesisApp() {
             <FeedStatus {...feed} today={today} />
           </div>
         </header>
+      </div></div>
+      {hasData && trades.length > 0 && <Loom trades={trades} active={activeIds} onOpen={openRow} today={today} />}
+      <div className="th-shell">
 
         {!hasData ? (
           <main className="th-main"><FeedPlaceholder status={status} retry={feed.retry} /></main>
@@ -103,7 +126,7 @@ export default function ThesisApp() {
             ) : (
               <div className="th-body">
                 <aside className={`th-rail ${followed.size === 0 ? "th-rail-bare" : ""}`}>
-                  <div className="th-rail-title">Following · {followedHere.length}</div>
+                  <div className="th-rail-title">Following {followedHere.length}</div>
                   {followedHere.map((m) => (
                     <button type="button" key={m.id} className="th-rail-card" onClick={() => { setQuery(m.name); setTab("tape"); }}>
                       <Party party={m.party} />
