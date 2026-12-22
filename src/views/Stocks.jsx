@@ -1,4 +1,5 @@
 import { useState } from "react";
+import FlowBar from "../components/FlowBar.jsx";
 import FollowButton from "../components/FollowButton.jsx";
 import Party from "../components/Party.jsx";
 import Side from "../components/Side.jsx";
@@ -34,11 +35,7 @@ export default function Stocks({ query, setQuery, flow, trades, memberById, trac
             </span>
             {s && (
               <>
-                <span className="th-stock-flow">
-                  <span className="pos">{plural(s.buys, "buy")}</span>{" / "}
-                  <span className="neg">{plural(s.sells, "sell")}</span>
-                  {s.others > 0 && ` / ${s.others} other`}
-                </span>
+                <span className="th-stock-flow"><FlowBar buys={s.buys} sells={s.sells} others={s.others} /></span>
                 <span className="th-stock-members">{plural(s.members, "member")}</span>
                 <span className="th-stock-last">filed {fmtDate(s.lastFiled, today)}</span>
               </>

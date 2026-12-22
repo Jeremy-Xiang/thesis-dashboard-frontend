@@ -1,6 +1,6 @@
 /* Paper characters on ink flaps. */
 .sf-board { display: inline-block; }
-.sf-cells { display: inline-flex; gap: 2px; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+.sf-cells { user-select: none; display: inline-flex; gap: 2px; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
 .sf-cell {
   position: relative; display: inline-block; min-width: 1.1ch; padding: 2px 4px; text-align: center;
   color: var(--paper); background: linear-gradient(var(--panel2) 50%, var(--panel) 50%);

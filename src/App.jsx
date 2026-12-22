@@ -150,7 +150,7 @@ export default function ThesisApp() {
                                toggleFollow={toggleFollow} today={today} />
                     )}
                     {k === tab && k === "signals" && (
-                      <Signals clusters={clusters} memberById={memberById} followed={followed} today={today} />
+                      <Signals clusters={clusters} flow={flow} memberById={memberById} followed={followed} today={today} />
                     )}
                     {k === tab && k === "ideas" && (
                       <Ideas ranked={ranked} selling={selling} tracked={tracked} toggleTrack={toggleTrack} today={today} />
