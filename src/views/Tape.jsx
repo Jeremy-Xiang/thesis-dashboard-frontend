@@ -32,7 +32,7 @@ export default function Tape({ sideFilter, setSideFilter, chamberFilter, setCham
         return (
           <div key={t.id} className={`th-row-wrap ${open ? "th-row-open" : ""}`}>
             <button type="button" className="th-row" onClick={() => setExpanded(open ? null : t.id)} aria-expanded={open}>
-              <span className="th-cell-date">{fmtDate(t.filedDate, today)}</span>
+              <span className="th-cell-date th-row-filed"><span className="th-filed-word">filed </span>{fmtDate(t.filedDate, today)}</span>
               <span className="th-cell-who">
                 <Party party={m.party} />
                 <span className="th-who-text">

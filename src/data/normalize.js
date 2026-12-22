@@ -26,6 +26,8 @@ export function parseRange(label) {
   if (nums.length === 2) return nums[0] <= nums[1] ? { sizeMin: nums[0], sizeMax: nums[1] } : unknown;
   if (nums.length !== 1) return unknown;
   const [n] = nums;
+  /* "$15,001 -" is half of a range, not an exact amount. */
+  if (/[\d,kmb]\s*(?:-|\u2013|\u2014|\bto\b)\s*\$?\s*$|^\s*(?:-|\u2013|\u2014)/i.test(label)) return unknown;
   if (/\b(over|more than|above)\b|\+/i.test(label)) return { sizeMin: n, sizeMax: null };
   if (/\b(under|less than|below|up to|or less)\b/i.test(label)) return { sizeMin: null, sizeMax: n };
   return { sizeMin: n, sizeMax: n };

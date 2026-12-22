@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { dayDiff } from "../data/dates.js";
-import { fmtDate, fmtMoney, fmtSize, NA, plural } from "../components/format.js";
+import { fmtDate, fmtSize, NA, plural } from "../components/format.js";
 
 export default function TradeDetail({ trade, today }) {
-  const [portfolio, setPortfolio] = useState(10000);
-  const [pct, setPct] = useState(2);
+  const [portfolio, setPortfolio] = useState("");
+  const [pct, setPct] = useState("");
   const since = dayDiff(trade.tradeDate, today);
   const facts = [
     ["Trade date", fmtDate(trade.tradeDate, today)],
@@ -32,16 +32,18 @@ export default function TradeDetail({ trade, today }) {
         <span className="th-detail-k">Mirror calculator (your inputs)</span>
         <label>Portfolio $
           <input type="number" value={portfolio} min={0}
-                 onChange={(e) => setPortfolio(+e.target.value || 0)} />
+                 onChange={(e) => setPortfolio(e.target.value)} />
         </label>
         <label>Allocation %
           <input type="number" value={pct} min={0} max={100} step={0.5}
-                 onChange={(e) => setPct(+e.target.value || 0)} />
+                 onChange={(e) => setPct(e.target.value)} />
         </label>
-        <span className="th-mirror-out">= {fmtMoney(Math.round(portfolio * pct / 100))} position</span>
+        {portfolio !== "" && pct !== "" && (
+          <span className="th-mirror-out">= ${Math.round(portfolio * pct / 100).toLocaleString("en-US")} position</span>
+        )}
         {since != null && since >= 0 && (
           <span className="th-mirror-warn">
-            You'd be entering {plural(since, "day")} after {trade.memberName} did.
+            {trade.memberName}'s trade was {plural(since, "day")} ago.
           </span>
         )}
       </div>

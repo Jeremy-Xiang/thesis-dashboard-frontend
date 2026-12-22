@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { parseDate, dayDiff, todayISO } from "../src/data/dates.js";
 import { parseRange, parseSide, canonicalName, normalizeRows } from "../src/data/normalize.js";
 import { clusters, flowByTicker, medianLag, filedWithin, latestFiled, rankTickers, netSelling } from "../src/data/selectors.js";
+import { fmtMoney } from "../src/components/format.js";
 import fixture from "./fixtures/congress.json";
 
 const row = (o = {}) => ({
@@ -63,8 +64,18 @@ describe("range parsing", () => {
     [null, null, null],
     ["undisclosed", null, null],
     ["$5,000 - $1,000", null, null],
+    ["$15,001 -", null, null],
+    ["$15,001 - ", null, null],
+    ["- $50,000", null, null],
   ])("%s", (label, sizeMin, sizeMax) => {
     expect(parseRange(label)).toEqual({ sizeMin, sizeMax });
+  });
+});
+
+describe("money labels", () => {
+  it("never rounds a lower bound up", () => {
+    expect([fmtMoney(1050002), fmtMoney(16501), fmtMoney(999999), fmtMoney(50000000)])
+      .toEqual(["$1M", "$16K", "$999K", "$50M"]);
   });
 });
 

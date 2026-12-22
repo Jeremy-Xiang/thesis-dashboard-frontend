@@ -14,12 +14,11 @@ export const fmtDateTime = (ms) =>
   ms == null ? NA : new Date(ms).toLocaleString("en-US",
     { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-const trim = (n) => String(Number(n.toFixed(1)));
-
+/* Rounds down, so an "at least" total is never overstated. */
 export const fmtMoney = (n) =>
   n == null ? NA
-  : n >= 1e6 ? `$${trim(n / 1e6)}M`
-  : n >= 1e3 ? `$${Math.round(n / 1e3)}K`
+  : n >= 1e6 ? `$${Math.floor(n / 1e5) / 10}M`
+  : n >= 1e3 ? `$${Math.floor(n / 1e3)}K`
   : `$${n}`;
 
 /* A reported bucket. Open ranges stay open. */
