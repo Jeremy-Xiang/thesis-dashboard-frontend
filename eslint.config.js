@@ -5,7 +5,12 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores([
+    'dist',
+    // Unused files kept from before the split; nothing imports them.
+    'src/depthUI.jsx',
+    'src/components/AlertFeed.jsx',
+  ]),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
