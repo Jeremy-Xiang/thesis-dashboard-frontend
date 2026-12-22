@@ -4,8 +4,7 @@ import Party from "../components/Party.jsx";
 import Side from "../components/Side.jsx";
 import { fmtDate, fmtSize, plural } from "../components/format.js";
 
-export default function Stocks({ flow, trades, memberById, tracked, toggleTrack, today }) {
-  const [query, setQuery] = useState("");
+export default function Stocks({ query, setQuery, flow, trades, memberById, tracked, toggleTrack, today }) {
   const [open, setOpen] = useState(null);
 
   const all = Object.values(flow).sort((a, b) =>

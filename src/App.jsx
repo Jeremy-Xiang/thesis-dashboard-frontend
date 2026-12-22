@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./styles/app.css";
 import useThesisData from "./data/useThesisData.js";
 import useStoredSet from "./data/useStoredSet.js";
@@ -8,14 +8,14 @@ import Stat from "./components/Stat.jsx";
 import Party from "./components/Party.jsx";
 import FeedStatus from "./components/FeedStatus.jsx";
 import FeedPlaceholder from "./components/FeedPlaceholder.jsx";
+import Tabs from "./components/Tabs.jsx";
+import { TABS, parseView, writeView } from "./components/urlState.js";
 import { fmtDate, NA, plural } from "./components/format.js";
 import Tape from "./views/Tape.jsx";
 import Stocks from "./views/Stocks.jsx";
 import Members from "./views/Members.jsx";
 import Signals from "./views/Signals.jsx";
 import Ideas from "./views/Ideas.jsx";
-
-const TABS = [["tape", "The Tape"], ["stocks", "Stocks"], ["members", "Members"], ["signals", "Signals"], ["ideas", "Ideas"]];
 
 export default function ThesisApp() {
   const feed = useThesisData();
@@ -25,12 +25,20 @@ export default function ThesisApp() {
 
   const [followed, toggleFollow] = useStoredSet("thesis:followed");
   const [tracked, toggleTrack] = useStoredSet("thesis:tracked");
-  const [tab, setTab] = useState("tape");
-  const [query, setQuery] = useState("");
-  const [sideFilter, setSideFilter] = useState("all");
-  const [chamberFilter, setChamberFilter] = useState("all");
-  const [followedOnly, setFollowedOnly] = useState(false);
+  const [initial] = useState(() => parseView(window.location.search));
+  const [tab, setTab] = useState(initial.tab);
+  const [query, setQuery] = useState(initial.q);
+  const [sideFilter, setSideFilter] = useState(initial.side);
+  const [chamberFilter, setChamberFilter] = useState(initial.chamber);
+  const [followedOnly, setFollowedOnly] = useState(initial.following);
+  const [stockQuery, setStockQuery] = useState(initial.stock);
   const [expanded, setExpanded] = useState(null);
+
+  useEffect(() => {
+    const search = writeView(window.location.search,
+      { tab, q: query, side: sideFilter, chamber: chamberFilter, following: followedOnly, stock: stockQuery });
+    window.history.replaceState(null, "", `${window.location.pathname}${search}${window.location.hash}`);
+  }, [tab, query, sideFilter, chamberFilter, followedOnly, stockQuery]);
 
   const memberById = useMemo(() => Object.fromEntries(members.map((m) => [m.id, m])), [members]);
   const flow = useMemo(() => select.flowByTicker(trades), [trades]);
@@ -120,38 +128,35 @@ export default function ThesisApp() {
                 </aside>
 
                 <main className="th-main">
-                  <nav className="th-tabs" role="tablist">
-                    {TABS.map(([k, label]) => (
-                      <button type="button" key={k} role="tab" aria-selected={tab === k}
-                        className={`th-tab ${tab === k ? "th-tab-active" : ""}`} onClick={() => setTab(k)}>
-                        {label}
-                      </button>
-                    ))}
-                  </nav>
+                  <Tabs tabs={TABS} value={tab} onChange={setTab} />
 
-                  {tab === "tape" && (
-                    <Tape
-                      sideFilter={sideFilter} setSideFilter={setSideFilter}
-                      chamberFilter={chamberFilter} setChamberFilter={setChamberFilter}
-                      followedOnly={followedOnly} setFollowedOnly={setFollowedOnly}
-                      visibleTrades={visibleTrades} memberById={memberById}
-                      expanded={expanded} setExpanded={setExpanded} today={today}
-                    />
-                  )}
-                  {tab === "stocks" && (
-                    <Stocks flow={flow} trades={trades} memberById={memberById}
-                            tracked={tracked} toggleTrack={toggleTrack} today={today} />
-                  )}
-                  {tab === "members" && (
-                    <Members members={members} trades={trades} followed={followed}
-                             toggleFollow={toggleFollow} today={today} />
-                  )}
-                  {tab === "signals" && (
-                    <Signals clusters={clusters} memberById={memberById} followed={followed} today={today} />
-                  )}
-                  {tab === "ideas" && (
-                    <Ideas ranked={ranked} selling={selling} tracked={tracked} toggleTrack={toggleTrack} today={today} />
-                  )}
+                  {TABS.map(([k]) => (
+                    <div key={k} role="tabpanel" id={`panel-${k}`} aria-labelledby={`tab-${k}`} hidden={tab !== k} tabIndex={0}>
+                    {k === tab && k === "tape" && (
+                      <Tape
+                        sideFilter={sideFilter} setSideFilter={setSideFilter}
+                        chamberFilter={chamberFilter} setChamberFilter={setChamberFilter}
+                        followedOnly={followedOnly} setFollowedOnly={setFollowedOnly}
+                        visibleTrades={visibleTrades} memberById={memberById}
+                        expanded={expanded} setExpanded={setExpanded} today={today}
+                      />
+                    )}
+                    {k === tab && k === "stocks" && (
+                      <Stocks query={stockQuery} setQuery={setStockQuery} flow={flow} trades={trades} memberById={memberById}
+                              tracked={tracked} toggleTrack={toggleTrack} today={today} />
+                    )}
+                    {k === tab && k === "members" && (
+                      <Members members={members} trades={trades} followed={followed}
+                               toggleFollow={toggleFollow} today={today} />
+                    )}
+                    {k === tab && k === "signals" && (
+                      <Signals clusters={clusters} memberById={memberById} followed={followed} today={today} />
+                    )}
+                    {k === tab && k === "ideas" && (
+                      <Ideas ranked={ranked} selling={selling} tracked={tracked} toggleTrack={toggleTrack} today={today} />
+                    )}
+                    </div>
+                  ))}
                 </main>
               </div>
             )}

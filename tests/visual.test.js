@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeRows } from "../src/data/normalize.js";
 import { lagLayout, nearestMark, MARK } from "../src/components/lagLayout.js";
+import { parseView, writeView } from "../src/components/urlState.js";
 import fixture from "./fixtures/congress.json";
 
 const row = (trade_date, filed, transaction = "BUY") => ({
@@ -49,5 +50,18 @@ describe("disclosure lag layout", () => {
     const marks = [{ x: 10, y: 10 }, { x: 20, y: 10 }];
     expect(nearestMark(marks, 19, 10)).toBe(1);
     expect(nearestMark(marks, 200, 10)).toBe(-1);
+  });
+});
+
+describe("view in the URL", () => {
+  it("round trips tab and filters and omits defaults", () => {
+    const view = { tab: "stocks", q: "avery", side: "sell", chamber: "Senate", following: true, stock: "ZZ" };
+    expect(parseView(writeView("", view))).toEqual(view);
+    expect(writeView("", parseView(""))).toBe("");
+  });
+
+  it("ignores unknown values and keeps unrelated parameters", () => {
+    expect(parseView("?tab=nope&side=x&chamber=senate")).toMatchObject({ tab: "tape", side: "all", chamber: "all" });
+    expect(writeView("?ref=a&tab=ideas", parseView("?tab=tape"))).toBe("?ref=a");
   });
 });
