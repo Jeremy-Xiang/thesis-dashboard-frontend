@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import "./styles/app.css";
-import useThesisData from "./data/useThesisData.js";
-import * as select from "./data/selectors.js";
+import useThesisData from "./data/legacy/useThesisData.js";
+import * as select from "./data/legacy/selectors.js";
 import Stat from "./components/Stat.jsx";
 import { fmtMoney } from "./components/format.js";
 import Tape from "./views/Tape.jsx";

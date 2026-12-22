@@ -1,32 +1,57 @@
-import { STOCKS } from "./reference.js";
+const API_BASE = import.meta.env?.VITE_API_URL || "https://thesis-dashboard-api.onrender.com";
 
-/* ----------------------------------------------------------------------------
-   LIVE STOCK LOOKUP
-   ----------------------------------------------------------------------------
-   Set QUOTE_API to your own quote endpoint so search covers ANY ticker,
-   including new listings not in the bundled STOCKS array. Expected response:
-     { ticker, company, sector, price, chg1d, spark:[...] }
-   Recommended: a tiny Cloudflare Worker that proxies Finnhub/FMP (keeps your
-   API key server-side and adds CORS headers). Example worker route:
-     GET https://data.thesis.jeremyxiang.com/quote?ticker=NVDA
-   If QUOTE_API is null or the fetch fails, lookup falls back to the bundled
-   list, and any typed ticker can still be tracked as "awaiting quote".
---------------------------------------------------------------------------- */
-export const QUOTE_API = null; // e.g. "https://data.thesis.jeremyxiang.com/quote"
+export const FEED_URL = `${API_BASE}/api/flow/congress?days=120&all_tickers=true`;
+export const ATTEMPT_TIMEOUT_MS = 20000;
+export const RETRY_BUDGET_MS = 90000;
+const DELAYS_MS = [2000, 4000, 8000, 16000, 25000, 25000];
 
-export async function fetchQuote(ticker) {
-  const sym = ticker.trim().toUpperCase();
-  if (!sym) return null;
-  if (QUOTE_API) {
-    try {
-      const r = await fetch(`${QUOTE_API}?ticker=${encodeURIComponent(sym)}`);
-      if (r.ok) {
-        const q = await r.json();
-        if (q && q.price != null) return q;
-      }
-    } catch { /* fall through to bundled */ }
+const wait = (ms, signal) =>
+  new Promise((resolve) => {
+    const done = () => { clearTimeout(id); signal.removeEventListener("abort", done); resolve(); };
+    const id = setTimeout(done, ms);
+    signal.addEventListener("abort", done);
+  });
+
+async function attempt(url, fetchImpl, signal, timeoutMs) {
+  const ctl = new AbortController();
+  const abort = () => ctl.abort();
+  signal.addEventListener("abort", abort);
+  const id = setTimeout(abort, timeoutMs);
+  try {
+    const res = await fetchImpl(url, { signal: ctl.signal, cache: "no-store" });
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.final = res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429;
+      throw err;
+    }
+    const body = await res.json();
+    if (!Array.isArray(body?.trades)) {
+      const err = new Error("unexpected response");
+      err.final = true;
+      throw err;
+    }
+    /* as_of is the only data age we accept, and only the server can supply it. */
+    return { rows: body.trades, asOf: typeof body.as_of === "string" ? body.as_of : null };
+  } finally {
+    clearTimeout(id);
+    signal.removeEventListener("abort", abort);
   }
-  return STOCKS.find((s) => s.ticker === sym) || null;
 }
 
-export const API_BASE = import.meta.env.VITE_API_URL || "https://thesis-dashboard-api.onrender.com";
+/* Raw feed rows, always from the network. A sleeping server can take a minute, so failures are retried
+   for about 90 seconds before giving up. */
+export async function fetchFeed({ url, fetchImpl, signal }) {
+  const started = Date.now();
+  for (let i = 0; ; i++) {
+    const left = RETRY_BUDGET_MS - (Date.now() - started);
+    try {
+      return await attempt(url, fetchImpl, signal, Math.min(ATTEMPT_TIMEOUT_MS, left));
+    } catch (err) {
+      const delay = DELAYS_MS[i];
+      const spent = Date.now() - started;
+      if (signal.aborted || err.final || delay == null || spent + delay >= RETRY_BUDGET_MS) throw err;
+      await wait(delay, signal);
+      if (signal.aborted) throw err;
+    }
+  }
+}

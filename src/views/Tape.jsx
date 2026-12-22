@@ -1,4 +1,4 @@
-import { days } from "../data/selectors.js";
+import { days } from "../data/legacy/selectors.js";
 import Seg from "../components/Seg.jsx";
 import LagBar from "../components/LagBar.jsx";
 import { fmtDate, fmtMoney } from "../components/format.js";

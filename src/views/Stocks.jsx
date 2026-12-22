@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { fetchQuote, QUOTE_API } from "../data/api.js";
+import { fetchQuote, QUOTE_API } from "../data/legacy/api.js";
 import Sparkline from "../components/Sparkline.jsx";
 import { fmtDate, fmtMoney } from "../components/format.js";
 

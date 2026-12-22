@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { days } from "../data/selectors.js";
+import { days } from "../data/legacy/selectors.js";
 import { fmtDate, fmtMoney } from "../components/format.js";
 
 const TODAY = new Date();
