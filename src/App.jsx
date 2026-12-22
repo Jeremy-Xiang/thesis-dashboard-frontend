@@ -1,36 +1,30 @@
-import { useState, useMemo, useEffect } from "react";
+import { useMemo, useState } from "react";
 import "./styles/app.css";
-import useThesisData from "./data/legacy/useThesisData.js";
-import * as select from "./data/legacy/selectors.js";
+import useThesisData from "./data/useThesisData.js";
+import useStoredSet from "./data/useStoredSet.js";
+import { todayISO } from "./data/dates.js";
+import * as select from "./data/selectors.js";
 import Stat from "./components/Stat.jsx";
-import { fmtMoney } from "./components/format.js";
+import Party from "./components/Party.jsx";
+import FeedStatus from "./components/FeedStatus.jsx";
+import FeedPlaceholder from "./components/FeedPlaceholder.jsx";
+import { fmtDate, NA, plural } from "./components/format.js";
 import Tape from "./views/Tape.jsx";
-import StocksPanel from "./views/Stocks.jsx";
+import Stocks from "./views/Stocks.jsx";
 import Members from "./views/Members.jsx";
 import Signals from "./views/Signals.jsx";
 import Ideas from "./views/Ideas.jsx";
 
-const TODAY = new Date();
+const TABS = [["tape", "The Tape"], ["stocks", "Stocks"], ["members", "Members"], ["signals", "Signals"], ["ideas", "Ideas"]];
 
 export default function ThesisApp() {
-  const { members, trades, stocks, meta } = useThesisData();
-  /* demo ids + live slug ids so the rail works with either data source */
-  const [followed, setFollowed] = useState(
-    new Set(["m2", "m3", "m7", "nancy-pelosi", "tommy-tuberville", "michael-mccaul"]));
-  const [tracked, setTracked] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("thesis:tracked") || "null");
-      if (Array.isArray(saved)) return new Set(saved);
-    } catch { /* ignore */ }
-    return new Set(["NVDA", "LMT", "PLTR"]);
-  });
-  useEffect(() => {
-    try { localStorage.setItem("thesis:tracked", JSON.stringify([...tracked])); } catch { /* ignore */ }
-  }, [tracked]);
-  /* Quotes discovered via live search, keyed by ticker, merged with bundled STOCKS */
-  const [liveQuotes, setLiveQuotes] = useState({});
-  const [stockQuery, setStockQuery] = useState("");
-  const [openStock, setOpenStock] = useState(null);
+  const feed = useThesisData();
+  const { status, trades, members, skippedCount } = feed;
+  const hasData = status === "live" || status === "stale";
+  const today = todayISO();
+
+  const [followed, toggleFollow] = useStoredSet("thesis:followed");
+  const [tracked, toggleTrack] = useStoredSet("thesis:tracked");
   const [tab, setTab] = useState("tape");
   const [query, setQuery] = useState("");
   const [sideFilter, setSideFilter] = useState("all");
@@ -39,38 +33,11 @@ export default function ThesisApp() {
   const [expanded, setExpanded] = useState(null);
 
   const memberById = useMemo(() => Object.fromEntries(members.map((m) => [m.id, m])), [members]);
-
-  /* Bundled stocks + any tickers discovered through live search */
-  const allStocks = useMemo(() => {
-    const map = Object.fromEntries(stocks.map((s) => [s.ticker, s]));
-    Object.values(liveQuotes).forEach((q) => { map[q.ticker] = { ...map[q.ticker], ...q }; });
-    return Object.values(map);
-  }, [stocks, liveQuotes]);
-
-  const toggleFollow = (id) =>
-    setFollowed((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-
-  const toggleTrack = (ticker) =>
-    setTracked((prev) => {
-      const next = new Set(prev);
-      next.has(ticker) ? next.delete(ticker) : next.add(ticker);
-      return next;
-    });
-
-
-  /* Per-ticker congressional flow over the loaded window */
-  const flowByTicker = useMemo(() => select.flowByTicker(trades), [trades]);
-
-  /* Recommendation screen: rank tickers by congressional conviction.
-     This is a screen, not advice — the "why" list shows every input. */
-  const recommendations = useMemo(
-    () => select.recommend(allStocks, flowByTicker, fmtMoney, TODAY), [allStocks, flowByTicker]);
-  const exits = useMemo(() => select.netSelling(allStocks, flowByTicker), [allStocks, flowByTicker]);
-  const clusters = useMemo(() => select.clusters(trades, followed), [trades, followed]);
+  const flow = useMemo(() => select.flowByTicker(trades), [trades]);
+  const clusters = useMemo(() => select.clusters(trades), [trades]);
+  const ranked = useMemo(() => select.rankTickers(trades, today), [trades, today]);
+  const selling = useMemo(() => select.netSelling(trades), [trades]);
+  const medianLag = useMemo(() => select.medianLag(trades), [trades]);
 
   const visibleTrades = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -80,134 +47,122 @@ export default function ThesisApp() {
         if (sideFilter !== "all" && t.side !== sideFilter) return false;
         if (chamberFilter !== "all" && m.chamber !== chamberFilter) return false;
         if (followedOnly && !followed.has(t.memberId)) return false;
-        if (q && !(t.ticker.toLowerCase().includes(q) || t.company.toLowerCase().includes(q) || m.name.toLowerCase().includes(q))) return false;
+        if (q && !(t.ticker.toLowerCase().includes(q) || (t.company || "").toLowerCase().includes(q) || m.name.toLowerCase().includes(q))) return false;
         return true;
       })
-      .sort((a, b) => new Date(b.filedDate) - new Date(a.filedDate));
+      .sort((a, b) => (b.filedDate || "").localeCompare(a.filedDate || ""));
   }, [trades, query, sideFilter, chamberFilter, followedOnly, followed, memberById]);
 
-  const medianLag = useMemo(() => select.medianLag(trades), [trades]);
+  const followedHere = members.filter((m) => followed.has(m.id));
+  const followedMissing = [...followed].filter((id) => !memberById[id]);
 
   return (
     <div className="thesis-root">
       <div className="th-shell">
-      {/* ── Header ──────────────────────────────────────────────────────── */}
-      <header className="th-header">
-        <div className="th-wordmark">
-          <span className="th-wordmark-plate">Thesis</span>
-          <span className="th-tagline">congressional trading intelligence</span>
-        </div>
-        <div className="th-header-right">
-          <input
-            className="th-search"
-            placeholder="Search ticker or member…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search trades"
-          />
-          <div className="th-fresh" title="Data pipeline status">
-            <span className="th-fresh-dot" />
-            {meta.freshness}
+        <header className="th-header">
+          <div className="th-wordmark">
+            <span className="th-wordmark-plate">Thesis</span>
+            <span className="th-tagline">congressional trading intelligence</span>
           </div>
-        </div>
-      </header>
+          <div className="th-header-right">
+            {hasData && (
+              <input className="th-search" placeholder="Search ticker or member…" value={query}
+                     onChange={(e) => { setQuery(e.target.value); setTab("tape"); }} aria-label="Search trades" />
+            )}
+            <FeedStatus {...feed} today={today} />
+          </div>
+        </header>
 
-      {/* ── Stat strip ──────────────────────────────────────────────────── */}
-      <div className="th-stats">
-        <Stat label="members tracked" value={meta.trackedMembers} />
-        <Stat label="filings, last 7d" value={meta.filings7d} />
-        <Stat label="active clusters" value={clusters.length} />
-        <Stat label="median filing lag" value={`${medianLag}d`} note="of 45d allowed" />
-      </div>
-
-      <div className="th-body">
-        {/* ── Following rail ────────────────────────────────────────────── */}
-        <aside className="th-rail">
-          <div className="th-rail-title">Following · {followed.size}</div>
-          {members.filter((m) => followed.has(m.id)).map((m) => {
-            const recent = trades.filter((t) => t.memberId === m.id).length;
-            return (
-              <button key={m.id} className="th-rail-card" onClick={() => { setQuery(m.name); setTab("tape"); }}>
-                <span className={`th-party th-party-${m.party}`}>{m.party}</span>
-                <span className="th-rail-name">{m.name}</span>
-                <span className="th-rail-meta">
-                  {recent} filings{m.stats.excessReturn1y != null && (
-                    <> · <span className={m.stats.excessReturn1y >= 0 ? "pos" : "neg"}>
-                      {m.stats.excessReturn1y >= 0 ? "+" : ""}{m.stats.excessReturn1y}% vs SPY
-                    </span></>
-                  )}
-                </span>
-              </button>
-            );
-          })}
-          {followed.size === 0 && (
-            <div className="th-rail-empty">Follow members from the Members tab to build your watch list.</div>
-          )}
-          {clusters.filter((c) => c.followedCount >= 2).map((c) => (
-            <div key={c.ticker} className="th-cluster-alert">
-              <strong>{c.followedCount} followed members</strong> bought {c.ticker} within 30 days
+        {!hasData ? (
+          <main className="th-main"><FeedPlaceholder status={status} retry={feed.retry} /></main>
+        ) : (
+          <>
+            <div className="th-stats">
+              <Stat label="members in feed" value={members.length} />
+              <Stat label="transactions filed, last 7 days" value={select.filedWithin(trades, today, 7)} />
+              <Stat label="tickers with a cluster" value={clusters.length} />
+              <Stat label="median filing lag" value={medianLag == null ? NA : `${medianLag}d`} note="of 45d allowed" />
             </div>
-          ))}
-        </aside>
+            {skippedCount > 0 && (
+              <div className="th-notice">{plural(skippedCount, "row")} not shown (missing ticker or member name).</div>
+            )}
 
-        {/* ── Main ──────────────────────────────────────────────────────── */}
-        <main className="th-main">
-          <nav className="th-tabs" role="tablist">
-            {[["tape", "The Tape"], ["stocks", "Stocks"], ["members", "Members"], ["signals", "Signals"], ["ideas", "Ideas"]].map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={tab === k}
-                className={`th-tab ${tab === k ? "th-tab-active" : ""}`} onClick={() => setTab(k)}>
-                {label}
-              </button>
-            ))}
-          </nav>
+            {trades.length === 0 ? (
+              <main className="th-main"><div className="th-state">The feed returned no filings to show.</div></main>
+            ) : (
+              <div className="th-body">
+                <aside className="th-rail">
+                  <div className="th-rail-title">Following · {followedHere.length}</div>
+                  {followedHere.map((m) => (
+                    <button type="button" key={m.id} className="th-rail-card" onClick={() => { setQuery(m.name); setTab("tape"); }}>
+                      <Party party={m.party} />
+                      <span className="th-rail-name">{m.name}</span>
+                      <span className="th-rail-meta">{plural(trades.filter((t) => t.memberId === m.id).length, "transaction")}</span>
+                    </button>
+                  ))}
+                  {followed.size === 0 && (
+                    <div className="th-rail-empty">Follow members from the Members tab to build your watch list.</div>
+                  )}
+                  {followedMissing.length > 0 && (
+                    <div className="th-rail-empty">
+                      {plural(followedMissing.length, "followed member")} with nothing in this feed.{" "}
+                      <button type="button" className="th-btn" onClick={() => followedMissing.forEach(toggleFollow)}>Unfollow</button>
+                    </div>
+                  )}
+                  {clusters.map((c) => {
+                    const n = c.memberIds.filter((id) => followed.has(id)).length;
+                    return n >= 2 && (
+                      <div key={c.ticker} className="th-cluster-alert">
+                        <strong>{n} followed members</strong> bought {c.ticker} between {fmtDate(c.from, today)} and {fmtDate(c.to, today)}
+                      </div>
+                    );
+                  })}
+                </aside>
 
+                <main className="th-main">
+                  <nav className="th-tabs" role="tablist">
+                    {TABS.map(([k, label]) => (
+                      <button type="button" key={k} role="tab" aria-selected={tab === k}
+                        className={`th-tab ${tab === k ? "th-tab-active" : ""}`} onClick={() => setTab(k)}>
+                        {label}
+                      </button>
+                    ))}
+                  </nav>
 
-          {tab === "tape" && (
-            <Tape
-              sideFilter={sideFilter} setSideFilter={setSideFilter}
-              chamberFilter={chamberFilter} setChamberFilter={setChamberFilter}
-              followedOnly={followedOnly} setFollowedOnly={setFollowedOnly}
-              visibleTrades={visibleTrades} memberById={memberById}
-              expanded={expanded} setExpanded={setExpanded}
-            />
-          )}
+                  {tab === "tape" && (
+                    <Tape
+                      sideFilter={sideFilter} setSideFilter={setSideFilter}
+                      chamberFilter={chamberFilter} setChamberFilter={setChamberFilter}
+                      followedOnly={followedOnly} setFollowedOnly={setFollowedOnly}
+                      visibleTrades={visibleTrades} memberById={memberById}
+                      expanded={expanded} setExpanded={setExpanded} today={today}
+                    />
+                  )}
+                  {tab === "stocks" && (
+                    <Stocks flow={flow} trades={trades} memberById={memberById}
+                            tracked={tracked} toggleTrack={toggleTrack} today={today} />
+                  )}
+                  {tab === "members" && (
+                    <Members members={members} trades={trades} followed={followed}
+                             toggleFollow={toggleFollow} today={today} />
+                  )}
+                  {tab === "signals" && (
+                    <Signals clusters={clusters} memberById={memberById} followed={followed} today={today} />
+                  )}
+                  {tab === "ideas" && (
+                    <Ideas ranked={ranked} selling={selling} tracked={tracked} toggleTrack={toggleTrack} today={today} />
+                  )}
+                </main>
+              </div>
+            )}
+          </>
+        )}
 
-          {tab === "stocks" && (
-            <StocksPanel
-              stocks={allStocks}
-              tracked={tracked}
-              toggleTrack={toggleTrack}
-              flowByTicker={flowByTicker}
-              trades={trades}
-              memberById={memberById}
-              stockQuery={stockQuery}
-              setStockQuery={setStockQuery}
-              openStock={openStock}
-              setOpenStock={setOpenStock}
-              liveQuotes={liveQuotes}
-              setLiveQuotes={setLiveQuotes}
-            />
-          )}
-
-          {tab === "ideas" && (
-            <Ideas recommendations={recommendations} tracked={tracked} toggleTrack={toggleTrack}
-                   exits={exits} flowByTicker={flowByTicker} />
-          )}
-
-          {tab === "members" && (
-            <Members members={members} followed={followed} toggleFollow={toggleFollow} />
-          )}
-
-          {tab === "signals" && (
-            <Signals clusters={clusters} memberById={memberById} followed={followed} trades={trades} />
-          )}
-        </main>
-      </div>
-
-      <footer className="th-foot">
-        Disclosures sourced from House &amp; Senate financial disclosure filings under the STOCK Act.
-        Sizes are reported ranges, not exact amounts. Nothing here is investment advice.
-      </footer>
+        <footer className="th-foot">
+          Disclosures come from a feed of House and Senate filings under the STOCK Act.
+          Sizes are reported ranges, not exact amounts. Party, state and company names come from a
+          hand maintained list in this site and may be out of date. Nothing here is investment advice.
+        </footer>
       </div>
     </div>
   );

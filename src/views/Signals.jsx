@@ -1,43 +1,31 @@
-import { fmtMoney } from "../components/format.js";
+import Party from "../components/Party.jsx";
+import { fmtDate, fmtMoney, NA } from "../components/format.js";
 
-export default function Signals({ clusters, memberById, followed, trades }) {
+export default function Signals({ clusters, memberById, followed, today }) {
   return (
     <div className="th-signals">
-      <h3 className="th-signal-h">Cluster buys <span>≥2 members, same ticker, 30-day window</span></h3>
+      <h3 className="th-signal-h">Cluster buys <span>2 or more members, same ticker, trades within 30 days</span></h3>
       {clusters.map((c) => (
         <div key={c.ticker} className="th-signal-card">
           <div className="th-signal-top">
             <span className="th-ticker th-ticker-lg">{c.ticker}</span>
             <span className="th-signal-co">{c.company}</span>
-            <span className="th-signal-size">≥ {fmtMoney(c.totalMin)} combined</span>
+            <span className="th-signal-co">traded {fmtDate(c.from, today)} to {fmtDate(c.to, today)}</span>
+            <span className="th-signal-size">
+              {c.totalMin == null ? `size ${NA}` : `at least ${fmtMoney(c.totalMin)} combined`}
+            </span>
           </div>
           <div className="th-signal-members">
             {c.memberIds.map((id) => (
               <span key={id} className="th-chip">
-                <span className={`th-party th-party-${memberById[id].party}`}>{memberById[id].party}</span>
+                <Party party={memberById[id].party} />
                 {memberById[id].name}{followed.has(id) ? " ★" : ""}
               </span>
             ))}
           </div>
         </div>
       ))}
-
-      {trades.some((t) => t.committeeNote) && (
-        <>
-          <h3 className="th-signal-h">Committee-aligned trades <span>jurisdiction overlaps the sector traded</span></h3>
-          {trades.filter((t) => t.committeeNote).map((t) => {
-            const m = memberById[t.memberId];
-            return (
-              <div key={t.id} className="th-signal-card th-signal-thin">
-                <span className={`th-side th-side-${t.side}`}>{t.side.toUpperCase()}</span>
-                <span className="th-ticker">{t.ticker}</span>
-                <span className="th-signal-co">{m.name}</span>
-                <span className="th-signal-note">{t.committeeNote}</span>
-              </div>
-            );
-          })}
-        </>
-      )}
+      {clusters.length === 0 && <div className="th-empty">No cluster buys in the loaded filings.</div>}
     </div>
   );
 }

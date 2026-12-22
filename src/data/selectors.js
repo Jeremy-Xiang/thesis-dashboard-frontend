@@ -28,6 +28,7 @@ export function clusters(trades) {
       out.push({
         ticker, company: COMPANIES[ticker] || null,
         memberIds: [...new Set(inside.map((t) => t.memberId))],
+        households: new Set(inside.map(household)).size,
         trades: inside, from: inside[0].tradeDate, to, totalMin: sumKnownMin(inside),
       });
       break;
@@ -64,7 +65,7 @@ export function rankTickers(trades, today) {
       const age = dayDiff(f.lastFiled, today);
       const recentDays = age != null && age >= 0 && age <= 14 ? age : null;
       let score = net;
-      if (cluster) score += 3 + (new Set(cluster.trades.map(household)).size - 2);
+      if (cluster) score += 3 + (cluster.households - 2);
       if (f.totalMin >= 1000000) score += 4;
       else if (f.totalMin >= 100000) score += 2;
       if (recentDays != null) score += 2;

@@ -1,16 +1,39 @@
-# React + Vite
+# Thesis
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A tracker for stock trades disclosed by members of the U.S. Senate and House under the STOCK Act. Built with React and Vite.
 
-Currently, two official plugins are available:
+## Data
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The app makes one request on every page load:
 
-## React Compiler
+`GET {VITE_API_URL}/api/flow/congress?days=120&all_tickers=true`
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+`VITE_API_URL` defaults to `https://thesis-dashboard-api.onrender.com`. The backend is not part of this repository.
 
-## Expanding the ESLint configuration
+- The request bypasses the browser cache and no response is saved between visits.
+- It repeats every 15 minutes while the page is open, and on demand with Refresh.
+- A failed request is retried for about 90 seconds, then an error with a Retry button is shown.
+- If a later refresh fails, the rows already on screen stay, labelled with the time they were fetched.
+- "checked" is when this browser fetched the feed. A "data as of" date appears only if the response has an `as_of` field.
+- There is no demo data. Missing values show as `n/a`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Party, state and company names come from a hand maintained list in `src/data/reference.js`, not from the filings.
+
+## Limits
+
+- No prices or returns.
+- Sizes are the reported ranges. Totals add the lower bounds.
+- Lag counts calendar days from trade date to filing date. "over 45d" is that count, not a legal finding of lateness.
+- A cluster is two or more households buying one ticker with trade dates at most 30 days apart. Only the most recent cluster per ticker is shown.
+- Amended or repeated filings are not merged.
+- Followed members and tracked tickers are stored in your browser only.
+
+## Run and test
+
+```sh
+npm ci
+npm run dev       # local server
+npm test          # unit tests
+npm run lint
+npm run build     # output in dist/
+```
