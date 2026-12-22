@@ -250,3 +250,27 @@ html, body, #root {
   .th-tabs { gap: 0; }
   .th-tab { padding-inline: 8px; font-size: 13px; }
 }
+
+/* Disclosure lag field */
+.th-lagfield { margin: 0 0 14px; padding: 12px 12px 10px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel); }
+.th-lagfield figcaption { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 6px; }
+.th-lagfield-title { font-family: 'Fraunces', serif; font-weight: 500; font-size: 17px; }
+.th-lagfield-sub, .th-lagfield-count, .th-lagfield-key { font-size: 12px; color: var(--muted); }
+.th-lagfield-legend { display: inline-flex; gap: 10px; margin-left: auto; }
+.th-lagfield-key { display: inline-flex; align-items: center; gap: 4px; }
+.th-lagfield-plot { min-width: 0; }
+.th-lagfield svg { display: block; overflow: visible; }
+.th-lagfield text { fill: var(--muted); font: 11px 'IBM Plex Mono', monospace; }
+.th-lagfield-late { fill: rgba(226,92,92,.06); }
+.th-lagfield-base { stroke: var(--line); }
+.th-lagfield-limit { stroke: var(--paper); stroke-dasharray: 3 3; }
+.th-lagfield text.th-lagfield-limit-label { fill: var(--paper); }
+.th-mark-buy { fill: var(--buy); }
+.th-mark-sell { fill: var(--sell); }
+.th-mark-other { fill: var(--muted); }
+.th-mark { outline: none; }
+.th-mark > * { stroke: var(--panel); stroke-width: 1; }
+.th-mark.th-mark-on > *, .th-mark:focus-visible > * { stroke: var(--paper); stroke-width: 2.5; }
+.thesis-root .th-mark:focus-visible { outline: none; }
+.th-lagfield-read { min-height: 3em; margin-top: 4px; font-size: 12.5px; line-height: 1.5; color: var(--text); }
